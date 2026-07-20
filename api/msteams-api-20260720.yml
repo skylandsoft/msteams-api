@@ -1,0 +1,418 @@
+openapi: 3.1.0
+info:
+  title: Microsoft Teams API
+  description: >
+    Owned subset of the Microsoft identity platform, Microsoft Graph, and the Bot
+    Framework Connector used by Regentis for Teams ChatOps: mint app tokens, list
+    teams / channels / organization, create conversations, send and update bot
+    activities, and resolve conversation members. Three logical hosts (login,
+    graph, and the per-activity connector serviceUrl) are addressed by pointing an
+    ApiClient basePath at the right host per call group. Graph and Connector
+    return real HTTP status codes, so the client throws on non-2xx.
+  version: 1.0.0
+  contact:
+    email: dev@skylandsoft.com
+  license:
+    name: Proprietary
+
+servers:
+  - url: https://graph.microsoft.com/v1.0
+    description: Default host; the client overrides basePath per call group (login / graph / connector serviceUrl).
+
+security:
+  - bearerAuth: [ ]
+
+tags:
+  - name: oauth
+  - name: graph
+  - name: connector
+
+paths:
+  # ---- oauth  (host: https://login.microsoftonline.com) -------------------
+  /{tenant}/oauth2/v2.0/token:
+    post:
+      tags: [ oauth ]
+      operationId: getToken
+      summary: Client-credentials token for Graph or the Bot Connector.
+      security:
+        - { }
+      parameters:
+        - name: tenant
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Directory (tenant) id for a Graph token, or the bot's home tenant for a Connector token.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '200':
+          description: Token response.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+
+  # ---- graph  (host: https://graph.microsoft.com/v1.0) --------------------
+  /teams:
+    get:
+      tags: [ graph ]
+      operationId: listTeams
+      summary: List teams in the organization (app-only Team.ReadBasic.All).
+      responses:
+        '200':
+          description: Team collection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamCollectionResponse'
+
+  /teams/{team-id}/channels:
+    get:
+      tags: [ graph ]
+      operationId: listChannels
+      summary: List a team's channels (app-only Channel.ReadBasic.All).
+      parameters:
+        - name: team-id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Channel collection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelCollectionResponse'
+
+  /organization:
+    get:
+      tags: [ graph ]
+      operationId: getOrganization
+      summary: Read the tenant's organization (app-only Organization.Read.All).
+      responses:
+        '200':
+          description: Organization collection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationCollectionResponse'
+
+  # ---- connector  (host: the per-activity serviceUrl) ---------------------
+  /v3/conversations:
+    post:
+      tags: [ connector ]
+      operationId: createConversation
+      summary: Create a conversation or start a new channel thread.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConversationParameters'
+      responses:
+        '200':
+          description: Conversation created (any 2xx is deserialized to this).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationResourceResponse'
+
+  /v3/conversations/{conversationId}/activities:
+    post:
+      tags: [ connector ]
+      operationId: sendToConversation
+      summary: Send (post) an activity to a conversation.
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Activity'
+      responses:
+        '200':
+          description: Sent (any 2xx is deserialized to this).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceResponse'
+
+  /v3/conversations/{conversationId}/activities/{activityId}:
+    put:
+      tags: [ connector ]
+      operationId: updateActivity
+      summary: Update (edit) an activity in place - the sticky-message mechanism.
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: activityId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Activity'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceResponse'
+
+  /v3/conversations/{conversationId}/members/{memberId}:
+    get:
+      tags: [ connector ]
+      operationId: getConversationMember
+      summary: Get a member (TeamsChannelAccount) of a conversation.
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: memberId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeamsChannelAccount'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: Bearer access token (Graph token or Bot Connector token).
+
+  schemas:
+
+    # ---- oauth ------------------------------------------------------------
+
+    TokenRequest:
+      type: object
+      required:
+        - grant_type
+        - client_id
+        - client_secret
+        - scope
+      properties:
+        grant_type:
+          type: string
+        client_id:
+          type: string
+        client_secret:
+          type: string
+        scope:
+          type: string
+
+    TokenResponse:
+      type: object
+      properties:
+        token_type:
+          type: string
+        expires_in:
+          type: integer
+        ext_expires_in:
+          type: integer
+        access_token:
+          type: string
+
+    # ---- graph ------------------------------------------------------------
+
+    Team:
+      type: object
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        description:
+          type: string
+        visibility:
+          type: string
+        isArchived:
+          type: boolean
+        tenantId:
+          type: string
+
+    Channel:
+      type: object
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        description:
+          type: string
+        webUrl:
+          type: string
+        membershipType:
+          type: string
+        email:
+          type: string
+
+    Organization:
+      type: object
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+
+    TeamCollectionResponse:
+      type: object
+      properties:
+        value:
+          type: array
+          items:
+            $ref: '#/components/schemas/Team'
+        '@odata.nextLink':
+          type: string
+
+    ChannelCollectionResponse:
+      type: object
+      properties:
+        value:
+          type: array
+          items:
+            $ref: '#/components/schemas/Channel'
+        '@odata.nextLink':
+          type: string
+
+    OrganizationCollectionResponse:
+      type: object
+      properties:
+        value:
+          type: array
+          items:
+            $ref: '#/components/schemas/Organization'
+
+    # ---- connector --------------------------------------------------------
+
+    ChannelAccount:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        aadObjectId:
+          type: string
+        role:
+          type: string
+
+    Attachment:
+      type: object
+      properties:
+        contentType:
+          type: string
+        contentUrl:
+          type: string
+        content:
+          type: object
+          additionalProperties: true
+
+    Activity:
+      type: object
+      description: Outbound bot activity - the subset Regentis sends.
+      properties:
+        type:
+          type: string
+        text:
+          type: string
+        textFormat:
+          type: string
+        summary:
+          type: string
+        replyToId:
+          type: string
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Attachment'
+        channelData:
+          type: object
+          additionalProperties: true
+
+    ConversationParameters:
+      type: object
+      description: Body for creating a conversation / channel thread.
+      properties:
+        isGroup:
+          type: boolean
+        bot:
+          $ref: '#/components/schemas/ChannelAccount'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChannelAccount'
+        activity:
+          $ref: '#/components/schemas/Activity'
+        channelData:
+          type: object
+          additionalProperties: true
+        tenantId:
+          type: string
+
+    ResourceResponse:
+      type: object
+      properties:
+        id:
+          type: string
+
+    ConversationResourceResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        activityId:
+          type: string
+        serviceUrl:
+          type: string
+
+    TeamsChannelAccount:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        aadObjectId:
+          type: string
+        objectId:
+          type: string
+        givenName:
+          type: string
+        surname:
+          type: string
+        email:
+          type: string
+        userPrincipalName:
+          type: string
+        tenantId:
+          type: string
