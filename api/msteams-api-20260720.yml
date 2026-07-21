@@ -9,7 +9,7 @@ info:
     graph, and the per-activity connector serviceUrl) are addressed by pointing an
     ApiClient basePath at the right host per call group. Graph and Connector
     return real HTTP status codes, so the client throws on non-2xx.
-  version: 1.0.0
+  version: 1.1.0
   contact:
     email: dev@skylandsoft.com
   license:
@@ -63,6 +63,19 @@ paths:
       tags: [ graph ]
       operationId: listTeams
       summary: List teams in the organization (app-only Team.ReadBasic.All).
+      parameters:
+        - name: $top
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Page size.
+        - name: $skiptoken
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Opaque paging token taken from a prior '@odata.nextLink'.
       responses:
         '200':
           description: Team collection.
@@ -82,6 +95,18 @@ paths:
           required: true
           schema:
             type: string
+        - name: $top
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Page size.
+        - name: $skiptoken
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Opaque paging token taken from a prior '@odata.nextLink'.
       responses:
         '200':
           description: Channel collection.
@@ -102,6 +127,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrganizationCollectionResponse'
+
+  /users/{user-id}:
+    get:
+      tags: [ graph ]
+      operationId: getUser
+      summary: Read a user by id / aadObjectId (app-only User.ReadBasic.All).
+      parameters:
+        - name: user-id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
 
   # ---- connector  (host: the per-activity serviceUrl) ---------------------
   /v3/conversations:
@@ -282,6 +326,18 @@ components:
         id:
           type: string
         displayName:
+          type: string
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        mail:
+          type: string
+        userPrincipalName:
           type: string
 
     TeamCollectionResponse:
