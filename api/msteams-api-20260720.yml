@@ -222,6 +222,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/ResourceResponse'
 
+  /v3/conversations/{conversationId}/pagedmembers:
+    get:
+      tags: [ connector ]
+      operationId: getConversationPagedMembers
+      summary: Get the members of a conversation one page at a time, addressed by conversation id alone.
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Members per page; a small page is enough to test whether the conversation is reachable.
+        - name: continuationToken
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: A page of conversation members.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PagedMembersResult'
+
   /v3/conversations/{conversationId}/members/{memberId}:
     get:
       tags: [ connector ]
@@ -450,6 +480,17 @@ components:
           type: string
         serviceUrl:
           type: string
+
+    PagedMembersResult:
+      type: object
+      description: Page of members returned by Get Conversation Paged Members.
+      properties:
+        continuationToken:
+          type: string
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChannelAccount'
 
     TeamsChannelAccount:
       type: object
